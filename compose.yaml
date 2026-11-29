@@ -1,0 +1,8 @@
+# Usługa app: aplikacja budowana z pliku Dockerfile
+services:
+  app:
+    build: .
+    # ports:
+    #   - "8080:8080"
+    # volumes:
+    #   - ./pobrane:/app/pobrane

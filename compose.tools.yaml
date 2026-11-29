@@ -1,0 +1,22 @@
+# Narzędzia do przeglądania bazy danych i cache, uruchamiane razem z compose.yaml:
+# docker compose -f compose.yaml -f compose.tools.yaml up -d
+services:
+  adminer:
+    image: adminer:6-standalone
+    ports:
+      - "8081:8080"
+    networks:
+      - siec
+
+  redis-commander:
+    image: ghcr.io/joeferner/redis-commander:0.9
+    environment:
+      REDIS_HOST: cache
+    ports:
+      - "8082:8081"
+    networks:
+      - siec
+
+# Ta sama sieć co w compose.yaml: narzędzia widzą usługi db i cache po nazwie
+networks:
+  siec:
