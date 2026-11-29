@@ -1,3 +1,3 @@
 module github.com/storm-legacy/kiwuis-labs
 
-go 1.25
+go 1.27

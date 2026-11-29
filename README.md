@@ -17,7 +17,7 @@ The `main` branch holds only shared information. Each laboratory lives on its ow
 | --- | --- | --- |
 | `git` | 2.23+ (`git switch`) | cloning and switching branches |
 | Docker | Docker Desktop with WSL 2 integration, or Docker Engine 24+ | building and running containers |
-| `mise` (optional) | latest | installs the Go version pinned in `mise.toml` (Go 1.25.11) |
+| `mise` (optional) | latest | installs the Go version pinned in `mise.toml` (Go 1.27.4) |
 | `make` (optional) | GNU Make 4+ | shortcuts from `Makefile` |
 
 Go is needed only to run the app outside a container: `mise install`, then `make run`.
