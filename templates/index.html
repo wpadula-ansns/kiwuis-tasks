@@ -3,22 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Laboratorium 2</title>
+  <title>Laboratorium 3</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <main class="card">
     <p class="eyebrow">Konteneryzacja i wirtualizacja</p>
-    <h1>Laboratorium 2</h1>
+    <h1>Laboratorium 3</h1>
     {{if .Album}}
     <p class="label">Numer albumu</p>
     <p class="album">{{.Album}}</p>
     {{else}}
-    <p class="warning">Ustaw zmienną <code>NUMER_ALBUMU</code> instrukcją <code>ENV</code> w pliku <code>Dockerfile</code> i zbuduj obraz ponownie.</p>
+    <p class="warning">Ustaw zmienną <code>NUMER_ALBUMU</code>.</p>
     {{end}}
     <p class="label">System bazowy obrazu</p>
     <p class="system">{{.System}}</p>
     <p class="meta">Kontener: <code>{{.Hostname}}</code>, port: <code>{{.Port}}</code></p>
+    {{with .Peer}}
+    <hr>
+    <p class="label">Aplikacja pod adresem <code>{{.URL}}</code></p>
+    {{if .Error}}
+    <p class="warning">Brak połączenia:<br><code>{{.Error}}</code></p>
+    {{else}}
+    <p class="system">Kontener <code>{{.Info.Hostname}}</code>, zapytanie nr {{.Info.Requests}}</p>
+    <p class="meta">Nazwa rozwiązana na: {{range $i, $a := .Addresses}}{{if $i}}, {{end}}<code>{{$a}}</code>{{end}}</p>
+    {{end}}
+    {{end}}
   </main>
 </body>
 </html>

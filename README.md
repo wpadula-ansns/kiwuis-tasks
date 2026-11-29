@@ -9,6 +9,7 @@ The `main` branch holds only shared information. Each laboratory lives on its ow
 | --- | --- |
 | `lab-01` | L01: first containerised application (Go web server) |
 | `lab-02` | L02: creating and managing containers (broken `Dockerfile` skeleton to fix, `.dockerignore`, `compose.yaml` with a commented `environment` key, `vscode-volume` for bind mounts) |
+| `lab-03` | L03: container networks and Docker Compose (working `Dockerfile`, app instances connected by name through `API_URL`) |
 
 ## Requirements
 
@@ -26,12 +27,23 @@ Go is needed only to run the app outside a container: `mise install`, then `make
 ```bash
 git clone https://github.com/storm-legacy/kiwuis-labs.git
 cd kiwuis-labs
-git switch lab-02
+git switch lab-03
 ```
 
-The `Dockerfile` is a broken skeleton that you fix step by step during the laboratory.
-The `vscode-volume` directory is mounted into the `code-server` container in the storage chapter.
-The app takes one argument: `serve` (default, web server on `PORT`), `info` (prints the album number, base system and port) or `healthcheck` (exit code 0 when the server answers `/healthz`).
+The `Dockerfile` builds the app, and you write `compose.yaml` yourself during the laboratory.
+
+| Command | Action |
+| --- | --- |
+| `serve` | default, web server on `PORT` (default `8080`), with JSON at `/api/info` and `/healthz` |
+| `info` | prints the album number, base system and port |
+| `healthcheck` | exit code 0 when the server answers `/healthz` |
+| `get URL` | prints the response to `GET URL`, replaces `curl` missing from the base image |
+
+| Variable | Meaning |
+| --- | --- |
+| `NUMER_ALBUMU` | album number shown on the page |
+| `PORT` | server port, default `8080` |
+| `API_URL` | optional address of another app instance, e.g. `http://api:8080`; the page then shows its data and resolved addresses, or the DNS or connection error |
 
 Switching with uncommitted changes:
 

@@ -91,6 +91,13 @@ h1 {
   font-size: 0.85rem;
 }
 
+hr {
+  margin: 32px 0;
+  border: 0;
+  border-top: 1px solid var(--muted);
+  opacity: 0.3;
+}
+
 code {
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
 }
