@@ -1,0 +1,151 @@
+// Package database runs the slow query in MySQL or PostgreSQL, chosen by DB_DRIVER.
+package database
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"log"
+	"net"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-sql-driver/mysql"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/storm-legacy/kiwuis-labs/internal/config"
+)
+
+// slowQuery groups every pair of rows of liczby (CROSS JOIN), so its time grows with the square of the table size.
+// The album number picks the shift ($1) and the divisor ($2), so each student gets different groups.
+const slowQuery = `SELECT (x.v * y.v + $1) % 10 AS grupa,
+  COUNT(*) AS liczba,
+  ROUND(AVG((x.v + y.v) % $2), 2) AS srednia
+FROM liczby x CROSS JOIN liczby y
+GROUP BY grupa
+ORDER BY liczba DESC, grupa
+LIMIT 5`
+
+var ErrNotConfigured = errors.New("nie ustawiono zmiennej DB_HOST")
+
+type DB struct {
+	conn  *sql.DB
+	query string
+}
+
+// Row is one group of the slow query. Average is text, because MySQL and PostgreSQL return it as a decimal.
+type Row struct {
+	Group   int64
+	Count   int64
+	Average string
+}
+
+type Result struct {
+	Album    string
+	Rows     []Row
+	Source   string
+	Duration time.Duration
+	Error    string
+}
+
+// Open returns nil when DB_HOST is not set, so the page works without a database.
+func Open() *DB {
+	if config.Get("DB_HOST", "") == "" {
+		log.Printf("baza danych: %v", ErrNotConfigured)
+		return nil
+	}
+
+	driver := config.Get("DB_DRIVER", "mysql")
+	var db DB
+	var err error
+	switch driver {
+	case "mysql":
+		db.conn, err = sql.Open("mysql", mysqlDSN())
+		db.query = strings.NewReplacer("$1", "?", "$2", "?").Replace(slowQuery)
+	case "postgres":
+		db.conn, err = sql.Open("pgx", postgresDSN())
+		db.query = slowQuery
+	default:
+		err = errors.New("DB_DRIVER musi mieć wartość mysql albo postgres, a ma " + driver)
+	}
+	if err != nil {
+		log.Printf("baza danych: %v", err)
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := db.conn.PingContext(ctx); err != nil {
+		log.Printf("baza danych: brak połączenia z %s: %v", dbAddr(driver), err)
+	} else {
+		log.Printf("baza danych: połączono z %s (%s)", dbAddr(driver), driver)
+	}
+	return &db
+}
+
+func dbAddr(driver string) string {
+	defaultPort := "3306"
+	if driver == "postgres" {
+		defaultPort = "5432"
+	}
+	return net.JoinHostPort(config.Get("DB_HOST", ""), config.Get("DB_PORT", defaultPort))
+}
+
+func mysqlDSN() string {
+	cfg := mysql.NewConfig()
+	cfg.Net = "tcp"
+	cfg.Addr = dbAddr("mysql")
+	cfg.User = config.Get("DB_USER", "")
+	cfg.Passwd = config.Get("DB_PASSWORD", "")
+	cfg.DBName = config.Get("DB_NAME", "")
+	return cfg.FormatDSN()
+}
+
+func postgresDSN() string {
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(config.Get("DB_USER", ""), config.Get("DB_PASSWORD", "")),
+		Host:     dbAddr("postgres"),
+		Path:     config.Get("DB_NAME", ""),
+		RawQuery: "sslmode=disable",
+	}
+	return u.String()
+}
+
+// Run returns the error itself only to the log, the page shows a generic message.
+func (db *DB) Run(ctx context.Context, album string) (Result, error) {
+	result := Result{Album: album, Source: "baza danych"}
+	if db == nil {
+		return result, ErrNotConfigured
+	}
+	number, _ := strconv.ParseInt(album, 10, 64)
+	shift, divisor := number%10, number/10%1000+2
+	rows, err := db.conn.QueryContext(ctx, db.query, shift, divisor)
+	if err != nil {
+		return result, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var row Row
+		if err := rows.Scan(&row.Group, &row.Count, &row.Average); err != nil {
+			return result, err
+		}
+		result.Rows = append(result.Rows, row)
+	}
+	err = rows.Err()
+	return result, err
+}
+
+// ValidAlbum accepts only digits, so the album number can be split into numbers for the query.
+func ValidAlbum(album string) bool {
+	if album == "" || len(album) > 10 {
+		return false
+	}
+	for _, r := range album {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}

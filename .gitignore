@@ -18,6 +18,11 @@ desktop.ini
 *.pem
 *.key
 
+# Files the app downloads into the bind-mounted volume; the directory stays,
+# so Docker does not create it as root when it mounts ./pobrane
+pobrane/*
+!pobrane/.gitkeep
+
 # Logs and temp
 *.log
 tmp/

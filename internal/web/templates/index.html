@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Laboratorium 3</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="card">
+    <p class="eyebrow">Konteneryzacja i wirtualizacja</p>
+    <h1>Laboratorium 3</h1>
+    {{if .Album}}
+    <p class="label">Numer albumu</p>
+    <p class="album">{{.Album}}</p>
+    {{else}}
+    <p class="warning">Ustaw zmienną <code>NUMER_ALBUMU</code>.</p>
+    {{end}}
+    {{if .Date}}
+    <p class="label">Data wykonania</p>
+    <p class="system">{{.Date}}</p>
+    {{else}}
+    <p class="warning">Ustaw zmienną <code>DATA_WYKONANIA</code>.</p>
+    {{end}}
+    <p class="label">System bazowy obrazu</p>
+    <p class="system">{{.System}}</p>
+    <p class="meta">Kontener: <code>{{.Hostname}}</code>, port: <code>{{.Port}}</code></p>
+
+    <hr>
+    <form method="post" action="/pobierz">
+      <button type="submit">Pobierz kota z API</button>
+    </form>
+    {{with .Fetch}}
+    {{if .Error}}
+    <p class="warning">Błąd pobierania:<br><code>{{.Error}}</code></p>
+    {{else}}
+    <img class="cat" src="/pobrane/{{.File}}" alt="Kot z cataas.com">
+    {{end}}
+    {{end}}
+    <p class="label">Pobrane pliki</p>
+    {{if .Files}}
+    <ul class="files">
+      {{range .Files}}<li><a href="/pobrane/{{.}}"><code>{{.}}</code></a></li>{{end}}
+    </ul>
+    {{else}}
+    <p class="meta">Brak pobranych plików.</p>
+    {{end}}
+
+    <hr>
+    <form method="post" action="/zapytanie" class="query">
+      <input name="album" inputmode="numeric" placeholder="Numer albumu" required{{with .Query}} value="{{.Album}}"{{end}}>
+      <button type="submit">Zapytaj bazę danych</button>
+    </form>
+    {{with .Query}}
+    {{if .Error}}
+    <p class="warning">{{.Error}}</p>
+    {{else}}
+    <table class="groups">
+      <tr><th>Grupa</th><th>Liczba par</th><th>Średnia</th></tr>
+      {{range .Rows}}<tr><td>{{.Group}}</td><td>{{.Count}}</td><td>{{.Average}}</td></tr>{{end}}
+    </table>
+    {{end}}
+    {{if .Duration}}
+    <p class="meta">Źródło: {{.Source}}, czas odpowiedzi: <code>{{.Duration}}</code></p>
+    {{end}}
+    {{end}}
+  </main>
+</body>
+</html>

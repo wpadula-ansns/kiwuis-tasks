@@ -101,3 +101,71 @@ hr {
 code {
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
 }
+
+form {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 0 0 16px;
+}
+
+input,
+button {
+  padding: 10px 14px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  font: inherit;
+}
+
+input {
+  min-width: 0;
+  width: 10em;
+  background: var(--bg);
+  color: var(--text);
+}
+
+button {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--card);
+  cursor: pointer;
+}
+
+.result {
+  margin: 0 0 16px;
+}
+
+.cat {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto 16px;
+  border-radius: 10px;
+}
+
+.files a {
+  color: var(--accent);
+}
+
+.groups {
+  margin: 0 auto 16px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.groups th,
+.groups td {
+  padding: 4px 12px;
+  border-bottom: 1px solid rgb(127 127 127 / 0.3);
+}
+
+.groups th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.files {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}

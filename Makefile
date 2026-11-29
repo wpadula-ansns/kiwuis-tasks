@@ -6,10 +6,10 @@ help: ## Show available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
 
 run: ## Run the server locally (reads .env if present)
-	@set -a; [ -f .env ] && . ./.env; set +a; go run .
+	@set -a; [ -f .env ] && . ./.env; set +a; go run ./cmd/app
 
 build: ## Build the binary into bin/
-	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o $(APP) .
+	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o $(APP) ./cmd/app
 
 fmt: ## Format Go code
 	gofmt -w .
