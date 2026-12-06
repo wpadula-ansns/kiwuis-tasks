@@ -15,7 +15,7 @@ package main
 import (
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
@@ -33,7 +33,12 @@ func main() {
 	}
 	switch {
 	case command == "serve":
-		log.Fatal(web.Serve())
+		// Logi w formacie logfmt z poziomem: time=… level=INFO msg="…" klucz=wartość
+		slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+		if err := web.Serve(); err != nil {
+			slog.Error("serwer zakończył działanie", "err", err)
+			os.Exit(1)
+		}
 	case command == "info":
 		fmt.Printf("Numer albumu: %s\nData wykonania: %s\nSystem bazowy: %s\nPort: %s\n",
 			config.Album(), config.Date(), web.OSRelease(), config.Port())

@@ -5,10 +5,11 @@ import (
 	"embed"
 	"html/template"
 	"io/fs"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/storm-legacy/kiwuis-labs/internal/cache"
 	"github.com/storm-legacy/kiwuis-labs/internal/cats"
@@ -55,7 +56,7 @@ func Serve() error {
 		w.Write([]byte("ok\n"))
 	})
 
-	log.Printf("listening on :%s", config.Port())
+	slog.Info("serwer nasłuchuje", "port", config.Port())
 	return http.ListenAndServe(":"+config.Port(), logRequests(mux))
 }
 
@@ -82,7 +83,7 @@ func render(w http.ResponseWriter, data pageData) {
 	data.Port = config.Port()
 	data.Files = cats.Files()
 	if err := page.Execute(w, data); err != nil {
-		log.Printf("render: %v", err)
+		slog.Error("błąd generowania strony", "err", err)
 	}
 }
 
@@ -102,7 +103,21 @@ func OSRelease() string {
 
 func logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		log.Printf("%s %s", r.Method, r.URL.Path)
-		next.ServeHTTP(w, r)
+		start := time.Now()
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		slog.Info("żądanie HTTP", "method", r.Method, "path", r.URL.Path,
+			"status", rec.status, "duration", time.Since(start).Round(time.Microsecond))
 	})
+}
+
+// statusRecorder remembers the status code, so the request log shows it.
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
 }

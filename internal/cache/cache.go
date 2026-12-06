@@ -7,7 +7,8 @@ package cache
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"fmt"
+	"log/slog"
 	"net"
 	"time"
 
@@ -25,12 +26,24 @@ type Cache struct {
 	client *redis.Client
 }
 
+// redisLogger przekazuje komunikaty klienta Redis do slog na poziomie DEBUG,
+// bo te same błędy aplikacja zapisuje już we własnych logach.
+type redisLogger struct{}
+
+func (redisLogger) Printf(ctx context.Context, format string, v ...any) {
+	slog.DebugContext(ctx, fmt.Sprintf(format, v...))
+}
+
+func init() {
+	redis.SetLogger(redisLogger{})
+}
+
 // Open łączy aplikację z Valkey pod adresem CACHE_HOST:CACHE_PORT.
 // Gdy zmienna CACHE_HOST jest pusta, zwraca nil i aplikacja działa bez cache.
 func Open() *Cache {
 	host := config.Get("CACHE_HOST", "")
 	if host == "" {
-		log.Printf("cache: nie ustawiono zmiennej CACHE_HOST, zapytania trafiają prosto do bazy danych")
+		slog.Warn("nie ustawiono zmiennej CACHE_HOST, zapytania trafiają prosto do bazy danych")
 		return nil
 	}
 	addr := net.JoinHostPort(host, config.Get("CACHE_PORT", "6379"))
@@ -42,9 +55,9 @@ func Open() *Cache {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if err := client.Ping(ctx).Err(); err != nil {
-		log.Printf("cache: brak połączenia z %s: %v", addr, err)
+		slog.Warn("brak połączenia z cache", "addr", addr, "err", err)
 	} else {
-		log.Printf("cache: połączono z %s", addr)
+		slog.Info("połączono z cache", "addr", addr)
 	}
 	return &Cache{client: client}
 }
@@ -72,7 +85,7 @@ func (c *Cache) Query(ctx context.Context, db *database.DB, album string) databa
 	result.Duration = time.Since(start).Round(time.Microsecond)
 	if err != nil {
 		// Szczegóły błędu trafiają do logów kontenera (docker compose logs), a strona pokazuje ogólny komunikat.
-		log.Printf("baza danych: %v", err)
+		slog.Error("błąd bazy danych", "err", err)
 		result.Error = "Nie udało się pobrać danych z bazy danych. Sprawdź logi kontenera aplikacji."
 		return result
 	}
@@ -95,11 +108,11 @@ func (c *Cache) get(ctx context.Context, key string) (database.Result, bool) {
 	}
 	if err != nil {
 		// Awaria cache nie blokuje aplikacji: zapytanie trafi do bazy danych.
-		log.Printf("cache: %v", err)
+		slog.Error("błąd cache", "err", err)
 		return result, false
 	}
 	if err := json.Unmarshal(data, &result); err != nil {
-		log.Printf("cache: %v", err)
+		slog.Error("błąd cache", "err", err)
 		return result, false
 	}
 	return result, true
@@ -112,10 +125,10 @@ func (c *Cache) set(ctx context.Context, key string, result database.Result) {
 	}
 	data, err := json.Marshal(result)
 	if err != nil {
-		log.Printf("cache: %v", err)
+		slog.Error("błąd cache", "err", err)
 		return
 	}
 	if err := c.client.Set(ctx, key, data, cacheTTL).Err(); err != nil {
-		log.Printf("cache: %v", err)
+		slog.Error("błąd cache", "err", err)
 	}
 }

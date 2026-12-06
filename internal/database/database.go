@@ -5,7 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"log"
+	"log/slog"
 	"net"
 	"net/url"
 	"strconv"
@@ -52,7 +52,7 @@ type Result struct {
 // Open returns nil when DB_HOST is not set, so the page works without a database.
 func Open() *DB {
 	if config.Get("DB_HOST", "") == "" {
-		log.Printf("baza danych: %v", ErrNotConfigured)
+		slog.Warn("baza danych wyłączona", "err", ErrNotConfigured)
 		return nil
 	}
 
@@ -70,16 +70,16 @@ func Open() *DB {
 		err = errors.New("DB_DRIVER musi mieć wartość mysql albo postgres, a ma " + driver)
 	}
 	if err != nil {
-		log.Printf("baza danych: %v", err)
+		slog.Error("błąd konfiguracji bazy danych", "err", err)
 		return nil
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if err := db.conn.PingContext(ctx); err != nil {
-		log.Printf("baza danych: brak połączenia z %s: %v", dbAddr(driver), err)
+		slog.Warn("brak połączenia z bazą danych", "addr", dbAddr(driver), "driver", driver, "err", err)
 	} else {
-		log.Printf("baza danych: połączono z %s (%s)", dbAddr(driver), driver)
+		slog.Info("połączono z bazą danych", "addr", dbAddr(driver), "driver", driver)
 	}
 	return &db
 }

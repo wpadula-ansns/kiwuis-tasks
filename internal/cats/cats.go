@@ -4,7 +4,7 @@ package cats
 import (
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -29,13 +29,13 @@ type Result struct {
 func Fetch() Result {
 	body, contentType, err := download(catURL)
 	if err != nil {
-		log.Printf("pobieranie z API: %v", err)
+		slog.Error("błąd pobierania z API", "url", catURL, "err", err)
 		return Result{Error: err.Error()}
 	}
 
 	name := "kot-" + time.Now().Format("2006-01-02_15-04-05") + extension(contentType)
 	if err := save(name, body); err != nil {
-		log.Printf("zapis pliku: %v", err)
+		slog.Error("błąd zapisu pliku", "file", name, "err", err)
 		return Result{Error: err.Error()}
 	}
 	return Result{File: name}
