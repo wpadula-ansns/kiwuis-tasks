@@ -1,6 +1,7 @@
 # Pliki pomijane w kontekście budowania, więc COPY . . ich nie kopiuje
 .git
 .env
+.env.*
 Dockerfile
 compose*.yaml
 db

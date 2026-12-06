@@ -11,10 +11,11 @@ desktop.ini
 *.swp
 *~
 
-# Environment and secrets
+# Environment: students copy the tracked templates to .env and .env.app
 .env
 .env.*
 !.env.example
+!.env.app.example
 *.pem
 *.key
 
