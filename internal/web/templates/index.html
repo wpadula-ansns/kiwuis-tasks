@@ -26,25 +26,6 @@
       <p class="label">System bazowy obrazu</p>
       <p class="system">{{.System}}</p>
       <p class="meta">Kontener: <code>{{.Hostname}}</code>, port: <code>{{.Port}}</code></p>
-
-      <hr>
-      <form method="post" action="/zapytanie" class="query">
-        <input name="album" inputmode="numeric" placeholder="Numer albumu" required{{with .Query}} value="{{.Album}}"{{end}}>
-        <button type="submit">Zapytaj bazę danych</button>
-      </form>
-      {{with .Query}}
-      {{if .Error}}
-      <p class="warning">{{.Error}}</p>
-      {{else}}
-      <table class="groups">
-        <tr><th>Grupa</th><th>Liczba par</th><th>Średnia</th></tr>
-        {{range .Rows}}<tr><td>{{.Group}}</td><td>{{.Count}}</td><td>{{.Average}}</td></tr>{{end}}
-      </table>
-      {{end}}
-      {{if .Duration}}
-      <p class="meta">Źródło: {{.Source}}, czas odpowiedzi: <code>{{.Duration}}</code></p>
-      {{end}}
-      {{end}}
     </section>
 
     <section class="card">
@@ -65,6 +46,25 @@
       </ul>
       {{else}}
       <p class="meta">Brak pobranych plików.</p>
+      {{end}}
+
+      <hr>
+      <form method="post" action="/zapytanie" class="query">
+        <input name="album" inputmode="numeric" placeholder="Numer albumu" required{{with .Query}} value="{{.Album}}"{{end}}>
+        <button type="submit">Zapytaj bazę danych</button>
+      </form>
+      {{with .Query}}
+      {{if .Error}}
+      <p class="warning">{{.Error}}</p>
+      {{else}}
+      <table class="groups">
+        <tr><th>Grupa</th><th>Liczba par</th><th>Średnia</th></tr>
+        {{range .Rows}}<tr><td>{{.Group}}</td><td>{{.Count}}</td><td>{{.Average}}</td></tr>{{end}}
+      </table>
+      {{end}}
+      {{if .Duration}}
+      <p class="meta">Źródło: {{.Source}}, czas odpowiedzi: <code>{{.Duration}}</code></p>
+      {{end}}
       {{end}}
     </section>
   </main>
