@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -30,8 +31,18 @@ LIMIT 5`
 var ErrNotConfigured = errors.New("nie ustawiono zmiennej DB_HOST")
 
 type DB struct {
-	conn  *sql.DB
-	query string
+	conn   *sql.DB
+	driver string
+	query  string
+	info   atomic.Pointer[ServerInfo]
+}
+
+// ServerInfo describes the database server the app is connected to, shown in the log and on the page.
+type ServerInfo struct {
+	Version  string
+	Database string
+	User     string
+	Server   string
 }
 
 // Row is one group of the slow query. Average is text, because MySQL and PostgreSQL return it as a decimal.
@@ -57,7 +68,7 @@ func Open() *DB {
 	}
 
 	driver := config.Get("DB_DRIVER", "mysql")
-	var db DB
+	db := &DB{driver: driver}
 	var err error
 	switch driver {
 	case "mysql":
@@ -80,8 +91,36 @@ func Open() *DB {
 		slog.Warn("brak połączenia z bazą danych", "addr", dbAddr(driver), "driver", driver, "err", err)
 	} else {
 		slog.Info("połączono z bazą danych", "addr", dbAddr(driver), "driver", driver)
+		db.loadInfo(ctx)
 	}
-	return &db
+	return db
+}
+
+// serverInfo asks the server who it is, so the log and the page show which database the app really uses.
+var serverInfo = map[string]string{
+	"mysql": "SELECT VERSION(), DATABASE(), CURRENT_USER(), @@hostname",
+	"postgres": `SELECT current_setting('server_version'), current_database(), current_user,
+  COALESCE(host(inet_server_addr()), '')`,
+}
+
+// loadInfo reads ServerInfo once. Run calls it again when the database was down at startup.
+func (db *DB) loadInfo(ctx context.Context) {
+	var i ServerInfo
+	err := db.conn.QueryRowContext(ctx, serverInfo[db.driver]).Scan(&i.Version, &i.Database, &i.User, &i.Server)
+	if err != nil {
+		slog.Warn("brak informacji o bazie danych", "err", err)
+		return
+	}
+	db.info.Store(&i)
+	slog.Info("informacje o bazie danych", "version", i.Version, "database", i.Database, "user", i.User, "server", i.Server)
+}
+
+// Info returns nil until the app has connected to the database.
+func (db *DB) Info() *ServerInfo {
+	if db == nil {
+		return nil
+	}
+	return db.info.Load()
 }
 
 func dbAddr(driver string) string {
@@ -134,6 +173,9 @@ func (db *DB) Run(ctx context.Context, album string) (Result, error) {
 		result.Rows = append(result.Rows, row)
 	}
 	err = rows.Err()
+	if err == nil && db.info.Load() == nil {
+		db.loadInfo(ctx)
+	}
 	return result, err
 }
 
