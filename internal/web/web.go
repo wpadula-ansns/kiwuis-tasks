@@ -36,6 +36,8 @@ type pageData struct {
 	Files    []string
 	Fetch    *cats.Result
 	Query    *database.Result
+	DBSet    bool
+	DB       *database.ServerInfo
 }
 
 // Serve connects to the database and the cache when they are configured, then listens on PORT.
@@ -61,27 +63,29 @@ func Serve() error {
 }
 
 func (s server) index(w http.ResponseWriter, _ *http.Request) {
-	render(w, pageData{})
+	s.render(w, pageData{})
 }
 
 func (s server) fetch(w http.ResponseWriter, _ *http.Request) {
 	result := cats.Fetch()
-	render(w, pageData{Fetch: &result})
+	s.render(w, pageData{Fetch: &result})
 }
 
 func (s server) query(w http.ResponseWriter, r *http.Request) {
 	result := s.cache.Query(r.Context(), s.db, r.FormValue("album"))
-	render(w, pageData{Query: &result})
+	s.render(w, pageData{Query: &result})
 }
 
 // render fills in the fields shared by every view, so handlers set only their own result.
-func render(w http.ResponseWriter, data pageData) {
+func (s server) render(w http.ResponseWriter, data pageData) {
 	data.Album = config.Album()
 	data.Date = config.Date()
 	data.Hostname, _ = os.Hostname()
 	data.System = OSRelease()
 	data.Port = config.Port()
 	data.Files = cats.Files()
+	data.DBSet = s.db != nil
+	data.DB = s.db.Info()
 	if err := page.Execute(w, data); err != nil {
 		slog.Error("błąd generowania strony", "err", err)
 	}

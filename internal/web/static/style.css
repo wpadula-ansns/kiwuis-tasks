@@ -178,3 +178,11 @@ button {
   list-style: none;
   font-size: 0.85rem;
 }
+
+.meta.db {
+  margin: 0 0 16px;
+}
+
+.meta.db code {
+  white-space: nowrap;
+}

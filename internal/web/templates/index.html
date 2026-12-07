@@ -53,6 +53,14 @@
         <input name="album" inputmode="numeric" placeholder="Numer albumu" required{{with .Query}} value="{{.Album}}"{{end}}>
         <button type="submit">Zapytaj bazę danych</button>
       </form>
+      {{if .DB}}
+      <p class="meta db">Baza danych: <code>{{.DB.Database}}</code>, użytkownik <code>{{.DB.User}}</code>,<br>
+        serwer <code>{{.DB.Server}}</code>, wersja <code>{{.DB.Version}}</code></p>
+      {{else if .DBSet}}
+      <p class="meta db">Baza danych: brak połączenia</p>
+      {{else}}
+      <p class="meta db">Baza danych: nie ustawiono zmiennej <code>DB_HOST</code></p>
+      {{end}}
       {{with .Query}}
       {{if .Error}}
       <p class="warning">{{.Error}}</p>
