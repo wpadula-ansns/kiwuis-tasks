@@ -26,7 +26,6 @@
     <div class="container is-max-tablet">
       {{with .Message}}<div class="notification is-warning">{{.}}</div>{{end}}
       {{with .DBError}}<div class="notification is-danger is-light">{{.}}</div>{{end}}
-      <div class="notification is-size-7 py-2 {{if .HubOK}}is-success{{else}}is-warning{{end}} is-light">{{.Hub}}</div>
 
       {{if .Nick}}
       <div class="box">
@@ -68,10 +67,6 @@
 
       <div class="box">
         <h2 class="title is-6 mb-2">Czat</h2>
-        <div class="notification is-danger is-light is-size-7 py-2">
-          Czat używa nieszyfrowanego połączenia HTTP i nie sprawdza, kto pisze.
-          Każdy w tej sieci może odczytać wiadomości i podpisać się Twoim nickiem. Nie wpisuj haseł ani danych osobowych.
-        </div>
         <div id="czat-lista" class="chat-list"></div>
         <p id="czat-blad" class="help is-danger"></p>
         {{if .Nick}}
@@ -91,7 +86,6 @@
         <p class="post-meta has-text-grey">
           <strong>{{.Nick}}</strong> · {{.Time}} · Pod <code>{{.Pod}}</code>
           <span class="tag is-{{.Color}} is-light">{{.Version}}</span>
-          <span class="tag is-white">{{.Source}}</span>
         </p>
         {{with .Body}}<p class="post-body mt-2">{{.}}</p>{{end}}
         {{with .ImageURL}}<img class="post-image" src="{{.}}" alt="Zdjęcie z posta" loading="lazy">{{end}}
@@ -123,7 +117,7 @@
       meta.textContent = m.time + " ";
       const tag = document.createElement("span");
       tag.className = "tag is-light is-" + m.color;
-      tag.textContent = m.version + (m.source === "sala" ? " · sala" : "");
+      tag.textContent = m.version;
       const nick = document.createElement("strong");
       nick.textContent = " " + m.nick + ": ";
       const body = document.createElement("span");
