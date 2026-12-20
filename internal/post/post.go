@@ -1,4 +1,4 @@
-// Package post checks the nick, text and image of a post, the same way in the app and on the classroom server.
+// Package post checks the nick, text and image of a post.
 package post
 
 import (
@@ -75,7 +75,7 @@ func CheckImage(data []byte) (string, error) {
 	return "", ErrImageType
 }
 
-// NewUID identifies a post across the app and the classroom server, so a post is never shown twice.
+// NewUID identifies a post; it also names the image URL of the post.
 func NewUID() string {
 	b := make([]byte, 16)
 	rand.Read(b)

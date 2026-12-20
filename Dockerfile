@@ -6,7 +6,7 @@ ENV CGO_ENABLED=0
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-# Dwa programy: app (Studentownia) i hub (serwer w sali, uruchamia go prowadzący)
+# Program app (Studentownia)
 RUN go build -o /out/ ./cmd/...
 
 # Etap końcowy: skompilowane programy i curl do sprawdzania sieci
