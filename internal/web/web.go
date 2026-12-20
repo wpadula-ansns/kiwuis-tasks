@@ -1,9 +1,12 @@
-// Package web serves Studentownia: a single list of posts with text and images, written under a nick.
+// Package web serves Studentownia: a single list of posts with text and images, written under a nick,
+// and a chat. With ADRES_SERWERA_SALI set, posts and messages go also to the classroom server,
+// and the list mixes local entries with those from the classroom.
 package web
 
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
 	"html/template"
 	"log/slog"
@@ -11,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -18,7 +22,9 @@ import (
 
 	"github.com/storm-legacy/kiwuis-labs/internal/assets"
 	"github.com/storm-legacy/kiwuis-labs/internal/config"
+	"github.com/storm-legacy/kiwuis-labs/internal/hub"
 	"github.com/storm-legacy/kiwuis-labs/internal/post"
+	"github.com/storm-legacy/kiwuis-labs/internal/sala"
 	"github.com/storm-legacy/kiwuis-labs/internal/store"
 	"github.com/storm-legacy/kiwuis-labs/internal/version"
 	"github.com/storm-legacy/kiwuis-labs/internal/xkcd"
@@ -45,6 +51,7 @@ var messages = map[string]string{
 
 type server struct {
 	store *store.Store
+	sala  *sala.Client
 }
 
 // item is a post as the page shows it.
@@ -56,6 +63,8 @@ type item struct {
 	Version  string
 	Color    string
 	ImageURL string
+	Source   string
+	created  time.Time
 }
 
 type pageData struct {
@@ -67,13 +76,26 @@ type pageData struct {
 	System  string
 	Message string
 	DBError string
+	Hub     string
+	HubOK   bool
 	Posts   []item
+}
+
+// chatItem is a chat message as the page script shows it.
+type chatItem struct {
+	Nick    string `json:"nick"`
+	Body    string `json:"body"`
+	Time    string `json:"time"`
+	Version string `json:"version"`
+	Color   string `json:"color"`
+	Source  string `json:"source"`
+	created time.Time
 }
 
 // Serve listens on PORT; the database is optional, so the page works before it is deployed.
 func Serve() error {
 	st, _ := store.Open()
-	s := server{store: st}
+	s := server{store: st, sala: sala.New(config.HubAddr())}
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", assets.Handler())
@@ -83,6 +105,8 @@ func Serve() error {
 	mux.HandleFunc("POST /posty", s.addPost)
 	mux.HandleFunc("POST /xkcd", s.addComic)
 	mux.HandleFunc("GET /zdjecie/{uid}", s.image)
+	mux.HandleFunc("GET /czat", s.chat)
+	mux.HandleFunc("POST /czat", s.addMessage)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte("ok\n"))
 	})
@@ -121,36 +145,162 @@ func (s server) index(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	data.Posts, data.DBError = s.posts(ctx)
+	data.Hub, data.HubOK = s.hubStatus()
 	if err := page.Execute(w, data); err != nil {
 		slog.Error("błąd generowania strony", "err", err)
 	}
 }
 
-// posts returns the list and the database problem to show above it.
+// posts returns the local list mixed with the classroom list, and the database problem to show above it.
 func (s server) posts(ctx context.Context) ([]item, string) {
+	var local []store.Post
+	var dbError string
 	if s.store == nil {
-		return nil, "Nie ustawiono zmiennej DB_HOST. Posty nie są zapisywane."
+		dbError = "Nie ustawiono zmiennej DB_HOST. Posty nie są zapisywane."
+	} else if posts, err := s.store.Posts(ctx, 50); err != nil {
+		dbError = "Brak połączenia z bazą danych " + config.DBAddr() + "."
+	} else {
+		local = posts
 	}
-	posts, err := s.store.Posts(ctx, 50)
-	if err != nil {
-		return nil, "Brak połączenia z bazą danych " + config.DBAddr() + "."
+
+	var remote []hub.Post
+	if s.sala != nil {
+		remote, _ = s.sala.Posts(ctx)
 	}
-	items := make([]item, 0, len(posts))
-	for _, p := range posts {
-		it := item{
-			Nick:    p.Nick,
-			Body:    p.Body,
-			Time:    p.Created.In(warsaw).Format("02.01.2006 15:04"),
-			Pod:     p.Pod,
-			Version: p.Version,
-			Color:   version.ColorOf(p.Version),
+	inHub := map[string]bool{}
+	for _, r := range remote {
+		inHub[r.UID] = true
+	}
+
+	items := make([]item, 0, len(local)+len(remote))
+	for _, p := range local {
+		it := newItem(p.Nick, p.Body, p.Pod, p.Version, p.Created, "lokalnie")
+		if inHub[p.UID] {
+			it.Source = "lokalnie i w sali"
 		}
 		if p.HasImage {
 			it.ImageURL = "/zdjecie/" + p.UID
 		}
 		items = append(items, it)
+		delete(inHub, p.UID)
 	}
-	return items, ""
+	for _, r := range remote {
+		if !inHub[r.UID] {
+			continue // the same post is already on the list as a local one
+		}
+		it := newItem(r.Nick, r.Body, r.Pod, r.Version, r.Created, "sala")
+		if r.Image {
+			it.ImageURL = s.sala.ImageURL(r.UID)
+		}
+		items = append(items, it)
+	}
+	slices.SortFunc(items, func(a, b item) int { return b.created.Compare(a.created) })
+	return items[:min(len(items), 50)], dbError
+}
+
+func newItem(nick, body, pod, ver string, created time.Time, source string) item {
+	return item{
+		Nick:    nick,
+		Body:    body,
+		Time:    created.In(warsaw).Format("02.01.2006 15:04"),
+		Pod:     pod,
+		Version: ver,
+		Color:   version.ColorOf(ver),
+		Source:  source,
+		created: created,
+	}
+}
+
+// hubStatus describes the connection to the classroom server above the list.
+func (s server) hubStatus() (string, bool) {
+	switch {
+	case s.sala == nil:
+		return "Nie ustawiono zmiennej ADRES_SERWERA_SALI. Widać tylko wpisy z tej aplikacji.", false
+	case s.sala.Down():
+		return "Serwer w sali " + s.sala.Addr() + " nie odpowiada. Widać tylko wpisy z tej aplikacji.", false
+	default:
+		return "Połączono z serwerem w sali " + s.sala.Addr() + ".", true
+	}
+}
+
+// chat returns the local messages mixed with the classroom ones, oldest first.
+func (s server) chat(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+	var answer struct {
+		Messages []chatItem `json:"messages"`
+		Error    string     `json:"error,omitempty"`
+	}
+	seen := map[string]bool{}
+	if s.store == nil {
+		answer.Error = "Nie ustawiono zmiennej DB_HOST. Wiadomości nie są zapisywane."
+	} else if local, err := s.store.Messages(ctx, 50); err != nil {
+		answer.Error = "Brak połączenia z bazą danych " + config.DBAddr() + "."
+	} else {
+		for _, m := range local {
+			seen[m.UID] = true
+			answer.Messages = append(answer.Messages, newChatItem(m.Nick, m.Body, m.Version, m.Created, "lokalnie"))
+		}
+	}
+	if s.sala != nil {
+		remote, _ := s.sala.Messages(ctx)
+		for _, m := range remote {
+			if !seen[m.UID] {
+				answer.Messages = append(answer.Messages, newChatItem(m.Nick, m.Body, m.Version, m.Created, "sala"))
+			}
+		}
+	}
+	slices.SortFunc(answer.Messages, func(a, b chatItem) int { return a.created.Compare(b.created) })
+	answer.Messages = answer.Messages[max(0, len(answer.Messages)-50):]
+	writeJSON(w, http.StatusOK, answer)
+}
+
+func newChatItem(nick, body, ver string, created time.Time, source string) chatItem {
+	return chatItem{
+		Nick:    nick,
+		Body:    body,
+		Time:    created.In(warsaw).Format("15:04:05"),
+		Version: ver,
+		Color:   version.ColorOf(ver),
+		Source:  source,
+		created: created,
+	}
+}
+
+// addMessage saves a chat message and sends it to the classroom server, when one is set.
+func (s server) addMessage(w http.ResponseWriter, r *http.Request) {
+	name := nick(r)
+	if name == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": messages["brak-nicku"]})
+		return
+	}
+	body, err := post.Chat(r.FormValue("tresc"))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Wiadomość musi mieć od 1 do 300 znaków."})
+		return
+	}
+	if s.store == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": messages["baza"]})
+		return
+	}
+	m := store.Message{UID: post.NewUID(), Nick: name, Body: body, Pod: config.Pod(), Version: version.Number}
+	if err := s.store.AddMessage(r.Context(), m); err != nil {
+		slog.Error("błąd zapisu wiadomości", "err", err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": messages["baza"]})
+		return
+	}
+	if s.sala != nil {
+		if err := s.sala.SendMessage(r.Context(), m); err != nil {
+			slog.Warn("wiadomość nie trafiła do sali", "err", err)
+		}
+	}
+	writeJSON(w, http.StatusCreated, map[string]string{"uid": m.UID})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
 }
 
 func (s server) setNick(w http.ResponseWriter, r *http.Request) {
@@ -227,6 +377,11 @@ func (s server) save(w http.ResponseWriter, r *http.Request, p store.Post) {
 		return
 	}
 	slog.Info("dodano post", "nick", p.Nick, "image", len(p.Image) > 0)
+	if s.sala != nil {
+		if err := s.sala.SendPost(r.Context(), p); err != nil {
+			slog.Warn("post nie trafił do sali", "err", err)
+		}
+	}
 	redirect(w, r, "")
 }
 

@@ -132,3 +132,51 @@ func (s *Store) Image(ctx context.Context, uid string) ([]byte, string, error) {
 		uid).Scan(&data, &contentType)
 	return data, contentType, err
 }
+
+// Message is a chat message.
+type Message struct {
+	UID     string
+	Nick    string
+	Body    string
+	Pod     string
+	Version string
+	Created time.Time
+}
+
+// chatSchema is created on first use, so a database from v0.1 gets the table after the update.
+const chatSchema = `
+CREATE TABLE IF NOT EXISTS czat (
+	id        bigserial PRIMARY KEY,
+	uid       text UNIQUE NOT NULL,
+	nick      text NOT NULL,
+	tresc     text NOT NULL,
+	pod       text NOT NULL,
+	wersja    text NOT NULL,
+	utworzono timestamptz NOT NULL DEFAULT now()
+)`
+
+// AddMessage saves a chat message.
+func (s *Store) AddMessage(ctx context.Context, m Message) error {
+	if err := s.Exec(ctx, chatSchema); err != nil {
+		return err
+	}
+	return s.Exec(ctx, `INSERT INTO czat (uid, nick, tresc, pod, wersja) VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (uid) DO NOTHING`, m.UID, m.Nick, m.Body, m.Pod, m.Version)
+}
+
+// Messages returns the newest messages, oldest first, as a chat shows them.
+func (s *Store) Messages(ctx context.Context, limit int) ([]Message, error) {
+	if err := s.Exec(ctx, chatSchema); err != nil {
+		return nil, err
+	}
+	rows, err := s.Query(ctx, `SELECT uid, nick, tresc, pod, wersja, utworzono FROM
+		(SELECT * FROM czat ORDER BY utworzono DESC LIMIT $1) t ORDER BY utworzono`, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Message, error) {
+		var m Message
+		err := row.Scan(&m.UID, &m.Nick, &m.Body, &m.Pod, &m.Version, &m.Created)
+		return m, err
+	})
+}

@@ -50,6 +50,7 @@ The `Dockerfile` builds the app, and the Kubernetes manifests in `k8s/` run it.
 | `DB_HOST` | PostgreSQL host, in Kubernetes the service name `baza`; empty disables saving |
 | `DB_PORT` | PostgreSQL port, default `5432` |
 | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | database credentials and name, default user and database `studentownia` |
+| `ADRES_SERWERA_SALI` | from v0.2: classroom server address from the board, e.g. `192.168.1.10:8000`; empty shows only local entries |
 
 | File | Purpose |
 | --- | --- |

@@ -2,7 +2,7 @@
 package version
 
 // Number is shown on the page and saved with every post.
-const Number = "v0.1"
+const Number = "v0.2"
 
 // Color is the Bulma colour of the navbar and the version tag.
 var Color = ColorOf(Number)

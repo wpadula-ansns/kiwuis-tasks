@@ -38,3 +38,8 @@ html.app-shell {
 .post-meta {
   font-size: 0.8rem;
 }
+
+.chat-list {
+  max-height: 14rem;
+  overflow-y: auto;
+}

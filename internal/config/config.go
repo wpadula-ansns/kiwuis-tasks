@@ -45,3 +45,6 @@ func DBURL() string {
 	}
 	return u.String()
 }
+
+// HubAddr is the classroom server address from the board; empty means the app shows only local entries.
+func HubAddr() string { return Get("ADRES_SERWERA_SALI", "") }
