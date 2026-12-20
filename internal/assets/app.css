@@ -1,0 +1,40 @@
+/* Additions to Bulma used by the app and the classroom server */
+
+/* Studentownia: navbar and footer stay on screen, only the main part scrolls */
+html.app-shell {
+  overflow: hidden;
+}
+
+.app-shell body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.app-shell .navbar,
+.app-shell .footer {
+  flex-shrink: 0;
+}
+
+.app-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.post-body {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.post-image {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin-top: 0.75rem;
+  border-radius: 6px;
+}
+
+.post-meta {
+  font-size: 0.8rem;
+}

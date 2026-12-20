@@ -1,0 +1,69 @@
+# Baza danych PostgreSQL jako StatefulSet: Pod ma stałą nazwę baza-0
+# i własny wolumin, który zostaje po usunięciu Poda.
+apiVersion: v1
+kind: Service
+metadata:
+  name: baza
+spec:
+  # clusterIP: None (usługa headless): nazwa baza wskazuje bezpośrednio adres Poda baza-0
+  clusterIP: None
+  selector:
+    app: baza
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: baza
+spec:
+  serviceName: baza
+  replicas: 1
+  selector:
+    matchLabels:
+      app: baza
+  template:
+    metadata:
+      labels:
+        app: baza
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:19-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_USER
+              value: studentownia
+            - name: POSTGRES_DB
+              value: studentownia
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: baza
+                  key: POSTGRES_PASSWORD
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "studentownia"]
+            periodSeconds: 5
+          # Limity chronią słabe komputery: baza z kilkudziesięcioma postami zajmuje ok. 35 MB
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: dane
+              mountPath: /var/lib/postgresql
+  # Szablon PersistentVolumeClaim: StatefulSet tworzy z niego wolumin dane-baza-0
+  volumeClaimTemplates:
+    - metadata:
+        name: dane
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

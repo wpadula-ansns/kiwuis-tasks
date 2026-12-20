@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="5">
+  <title>Studentownia – sala</title>
+  <link rel="stylesheet" href="/static/bulma.min.css">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <nav class="navbar is-dark" aria-label="nawigacja">
+    <div class="navbar-brand">
+      <span class="navbar-item has-text-weight-bold is-size-4">Studentownia – sala</span>
+      {{range .Versions}}
+      <span class="navbar-item"><span class="tag is-{{color .Version}} is-medium">{{.Version}} · Pody: {{.Pods}}</span></span>
+      {{end}}
+    </div>
+  </nav>
+  <section class="section">
+    {{with .Error}}<div class="notification is-danger is-light">{{.}}</div>{{end}}
+    <div class="columns">
+      <div class="column is-8">
+        <h2 class="title is-5">Posty</h2>
+        {{range .Posts}}
+        <article class="box">
+          <p class="post-meta has-text-grey">
+            <strong>{{.Nick}}</strong> · {{time .Created}} · Pod <code>{{.Pod}}</code>
+            <span class="tag is-{{color .Version}} is-light">{{.Version}}</span>
+          </p>
+          {{with .Body}}<p class="post-body mt-2">{{.}}</p>{{end}}
+          {{if .Image}}<img class="post-image" src="/zdjecie/{{.UID}}" alt="Zdjęcie z posta">{{end}}
+        </article>
+        {{else}}
+        <p class="has-text-grey">Brak postów.</p>
+        {{end}}
+      </div>
+      <div class="column is-4">
+        <h2 class="title is-5">Czat</h2>
+        <div class="box">
+          {{range .Messages}}
+          <p class="mb-2">
+            <span class="post-meta has-text-grey">{{time .Created}}</span>
+            <span class="tag is-{{color .Version}} is-light">{{.Version}}</span>
+            <strong>{{.Nick}}:</strong> <span class="post-body">{{.Body}}</span>
+          </p>
+          {{else}}
+          <p class="has-text-grey">Brak wiadomości.</p>
+          {{end}}
+        </div>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

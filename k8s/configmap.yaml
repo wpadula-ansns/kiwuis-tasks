@@ -1,0 +1,11 @@
+# ConfigMap: zmienne aplikacji, odpowiednik pliku .env.app z laboratorium 3
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  NUMER_ALBUMU: ""
+  # Nazwa usługi bazy danych w DNS klastra (plik baza.yaml)
+  DB_HOST: baza
+  DB_USER: studentownia
+  DB_NAME: studentownia

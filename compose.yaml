@@ -1,9 +1,0 @@
-# Usługa app: aplikacja budowana z pliku Dockerfile
-services:
-  app:
-    build: .
-    # ${APP_PORT}: wartość z pliku .env, którą Docker Compose wczytuje sam
-    # ports:
-    #   - "${APP_PORT}:8080"
-    # volumes:
-    #   - ./pobrane:/app/pobrane

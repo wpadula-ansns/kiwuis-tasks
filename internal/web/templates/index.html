@@ -1,80 +1,92 @@
 <!doctype html>
-<html lang="pl">
+<html lang="pl" data-theme="light" class="app-shell">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Laboratorium 3</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <title>Studentownia {{.Version}}</title>
+  <link rel="stylesheet" href="/static/bulma.min.css">
+  <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-  <main class="layout">
-    <section class="card">
-      <p class="eyebrow">Konteneryzacja i wirtualizacja</p>
-      <h1>Laboratorium 3</h1>
-      {{if .Album}}
-      <p class="label">Numer albumu</p>
-      <p class="album">{{.Album}}</p>
-      {{else}}
-      <p class="warning">Ustaw zmienną <code>NUMER_ALBUMU</code>.</p>
-      {{end}}
-      {{if .Date}}
-      <p class="label">Data wykonania</p>
-      <p class="system">{{.Date}}</p>
-      {{else}}
-      <p class="warning">Ustaw zmienną <code>DATA_WYKONANIA</code>.</p>
-      {{end}}
-      <p class="label">System bazowy obrazu</p>
-      <p class="system">{{.System}}</p>
-      <p class="meta">Kontener: <code>{{.Hostname}}</code>, port: <code>{{.Port}}</code></p>
-    </section>
-
-    <section class="card">
-      <form method="post" action="/pobierz">
-        <button type="submit">Pobierz kota z API</button>
+  <nav class="navbar is-{{.Color}}" aria-label="nawigacja">
+    <div class="navbar-brand">
+      <span class="navbar-item has-text-weight-bold is-size-4">Studentownia</span>
+      <span class="navbar-item"><span class="tag is-dark">{{.Version}}</span></span>
+      {{if .Nick}}
+      <span class="navbar-item">Piszesz jako&nbsp;<strong>{{.Nick}}</strong></span>
+      <form class="navbar-item" method="post" action="/wyloguj">
+        <button class="button is-small is-light" type="submit">Zmień nick</button>
       </form>
-      {{with .Fetch}}
-      {{if .Error}}
-      <p class="warning">Błąd pobierania:<br><code>{{.Error}}</code></p>
-      {{else}}
-      <img class="cat" src="/pobrane/{{.File}}" alt="Kot z cataas.com">
       {{end}}
-      {{end}}
-      <p class="label">Pobrane pliki</p>
-      {{if .Files}}
-      <ul class="files">
-        {{range .Files}}<li><a href="/pobrane/{{.}}"><code>{{.}}</code></a></li>{{end}}
-      </ul>
+    </div>
+  </nav>
+
+  <main class="app-main">
+  <section class="section">
+    <div class="container is-max-tablet">
+      {{with .Message}}<div class="notification is-warning">{{.}}</div>{{end}}
+      {{with .DBError}}<div class="notification is-danger is-light">{{.}}</div>{{end}}
+
+      {{if .Nick}}
+      <div class="box">
+        <form method="post" action="/posty" enctype="multipart/form-data">
+          <div class="field">
+            <div class="control">
+              <textarea class="textarea" name="tresc" maxlength="500" rows="3" placeholder="Co słychać?"></textarea>
+            </div>
+          </div>
+          <div class="field is-grouped is-grouped-multiline">
+            <div class="control is-expanded">
+              <input class="input" type="file" name="zdjecie" accept="image/jpeg,image/png,image/gif">
+              <p class="help">Zdjęcie JPEG, PNG lub GIF do 1 MB.</p>
+            </div>
+            <div class="control">
+              <button class="button is-{{.Color}}" type="submit">Opublikuj</button>
+            </div>
+          </div>
+        </form>
+        <form method="post" action="/xkcd" class="mt-3">
+          <button class="button is-small is-{{.Color}} is-light" type="submit">Losowy post z xkcd</button>
+        </form>
+      </div>
       {{else}}
-      <p class="meta">Brak pobranych plików.</p>
+      <div class="box">
+        <form method="post" action="/nick">
+          <label class="label" for="nick">Podaj nick, żeby pisać posty</label>
+          <div class="field has-addons">
+            <div class="control is-expanded">
+              <input class="input" id="nick" name="nick" maxlength="32" required autofocus>
+            </div>
+            <div class="control">
+              <button class="button is-{{.Color}}" type="submit">Dalej</button>
+            </div>
+          </div>
+        </form>
+      </div>
       {{end}}
 
-      <hr>
-      <form method="post" action="/zapytanie" class="query">
-        <input name="album" inputmode="numeric" placeholder="Numer albumu" required{{with .Query}} value="{{.Album}}"{{end}}>
-        <button type="submit">Zapytaj bazę danych</button>
-      </form>
-      {{if .DB}}
-      <p class="meta db">Baza danych: <code>{{.DB.Database}}</code>, użytkownik <code>{{.DB.User}}</code>,<br>
-        serwer <code>{{.DB.Server}}</code>, wersja <code>{{.DB.Version}}</code></p>
-      {{else if .DBSet}}
-      <p class="meta db">Baza danych: brak połączenia</p>
+      {{range .Posts}}
+      <article class="box">
+        <p class="post-meta has-text-grey">
+          <strong>{{.Nick}}</strong> · {{.Time}} · Pod <code>{{.Pod}}</code>
+          <span class="tag is-{{.Color}} is-light">{{.Version}}</span>
+        </p>
+        {{with .Body}}<p class="post-body mt-2">{{.}}</p>{{end}}
+        {{with .ImageURL}}<img class="post-image" src="{{.}}" alt="Zdjęcie z posta" loading="lazy">{{end}}
+      </article>
       {{else}}
-      <p class="meta db">Baza danych: nie ustawiono zmiennej <code>DB_HOST</code></p>
+      <p class="has-text-grey has-text-centered">Brak postów.</p>
       {{end}}
-      {{with .Query}}
-      {{if .Error}}
-      <p class="warning">{{.Error}}</p>
-      {{else}}
-      <table class="groups">
-        <tr><th>Grupa</th><th>Liczba par</th><th>Średnia</th></tr>
-        {{range .Rows}}<tr><td>{{.Group}}</td><td>{{.Count}}</td><td>{{.Average}}</td></tr>{{end}}
-      </table>
-      {{end}}
-      {{if .Duration}}
-      <p class="meta">Źródło: {{.Source}}, czas odpowiedzi: <code>{{.Duration}}</code></p>
-      {{end}}
-      {{end}}
-    </section>
+    </div>
+  </section>
   </main>
+
+  <footer class="footer py-4">
+    <p class="has-text-centered is-size-7">
+      Numer albumu:
+      {{if .Album}}<strong>{{.Album}}</strong>{{else}}<span class="has-text-danger">ustaw zmienną <code>NUMER_ALBUMU</code></span>{{end}}
+      · Pod <code>{{.Pod}}</code> · {{.System}} · <span class="tag is-{{.Color}}">{{.Version}}</span>
+    </p>
+  </footer>
 </body>
 </html>

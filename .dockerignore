@@ -1,10 +1,9 @@
-# Pliki pomijane w kontekście budowania, więc COPY . . ich nie kopiuje
+# Pliki pomijane w kontekście budowania. COPY . . ich nie kopiuje
 .git
 .env
 .env.*
 Dockerfile
 compose*.yaml
-db
-pobrane
+k8s
 .dockerignore
 *.md

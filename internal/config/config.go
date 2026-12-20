@@ -2,6 +2,8 @@
 package config
 
 import (
+	"net"
+	"net/url"
 	"os"
 	"strings"
 )
@@ -16,4 +18,30 @@ func Get(key, fallback string) string {
 
 func Port() string  { return Get("PORT", "8080") }
 func Album() string { return Get("NUMER_ALBUMU", "") }
-func Date() string  { return Get("DATA_WYKONANIA", "") }
+
+// Pod is the host name, which Kubernetes sets to the Pod name.
+func Pod() string {
+	name, err := os.Hostname()
+	if err != nil {
+		return "nieznany"
+	}
+	return name
+}
+
+// DBHost is empty when the database is not configured; the app then runs without saving posts.
+func DBHost() string { return Get("DB_HOST", "") }
+
+// DBAddr is host:port, used in logs and on the page.
+func DBAddr() string { return net.JoinHostPort(DBHost(), Get("DB_PORT", "5432")) }
+
+// DBURL builds the PostgreSQL connection string from DB_* variables.
+func DBURL() string {
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(Get("DB_USER", "studentownia"), Get("DB_PASSWORD", "")),
+		Host:     DBAddr(),
+		Path:     Get("DB_NAME", "studentownia"),
+		RawQuery: "sslmode=disable&connect_timeout=2",
+	}
+	return u.String()
+}

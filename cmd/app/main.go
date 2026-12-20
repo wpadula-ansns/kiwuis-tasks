@@ -1,13 +1,10 @@
-// Command app serves a page with the student's album number, the exercise date
-// and the base system of the container image.
-// The page has two buttons: one downloads a random cat image from cataas.com
-// into the pobrane directory, the other runs a slow database query,
-// cached in Valkey when CACHE_HOST is set.
+// Command app serves Studentownia, a single list of posts with text and images,
+// saved in PostgreSQL when DB_HOST is set. A button posts a random xkcd comic.
 //
 // Usage: app [serve | info | healthcheck | get URL]
 //
 //	serve        start the web server on PORT (default 8080), the default without arguments
-//	info         print the album number, exercise date, base system and port, then exit
+//	info         print the version, album number, base system and port, then exit
 //	healthcheck  exit 0 when the server on PORT answers /healthz, 1 otherwise
 //	get URL      print the response to GET URL, exit 1 when the connection fails
 package main
@@ -21,6 +18,7 @@ import (
 	"time"
 
 	"github.com/storm-legacy/kiwuis-labs/internal/config"
+	"github.com/storm-legacy/kiwuis-labs/internal/version"
 	"github.com/storm-legacy/kiwuis-labs/internal/web"
 )
 
@@ -40,8 +38,8 @@ func main() {
 			os.Exit(1)
 		}
 	case command == "info":
-		fmt.Printf("Numer albumu: %s\nData wykonania: %s\nSystem bazowy: %s\nPort: %s\n",
-			config.Album(), config.Date(), web.OSRelease(), config.Port())
+		fmt.Printf("Wersja: %s\nNumer albumu: %s\nSystem bazowy: %s\nPort: %s\n",
+			version.Number, config.Album(), web.OSRelease(), config.Port())
 	case command == "healthcheck":
 		os.Exit(healthcheck())
 	case command == "get" && len(os.Args) == 3:

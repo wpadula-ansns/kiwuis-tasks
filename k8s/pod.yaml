@@ -1,0 +1,13 @@
+# Pod: jeden kontener z obrazu aplikacji zbudowanego lokalnie
+apiVersion: v1
+kind: Pod
+metadata:
+  name: app-pod
+spec:
+  containers:
+    - name: app
+      image: kiwuis-tasks-app:v0.1
+      # IfNotPresent: węzeł używa obrazu, który już ma, i nie pobiera go z rejestru
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 8080
