@@ -5,6 +5,7 @@ metadata:
   name: app
 spec:
   replicas: 2
+  # Brakuje strategii wdrożenia: klucz strategy dodasz tutaj, pod kluczem replicas
   # Brakuje klucza selector: Deployment nie wie, które Pody są jego
   template:
     metadata:
